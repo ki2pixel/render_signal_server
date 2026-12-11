@@ -52,6 +52,17 @@ def test_match_condition_regex_case_sensitive():
     assert orch._match_routing_condition(cond, sender="", subject="", body="urgent demande") is False
 
 
+def test_match_condition_regex_case_insensitive():
+    cond = {"field": "body", "operator": "regex", "value": r"^urgent", "case_sensitive": False}
+    assert orch._match_routing_condition(cond, sender="", subject="", body="URGENT demande") is True
+    assert orch._match_routing_condition(cond, sender="", subject="", body="autre demande") is False
+
+
+def test_match_condition_invalid_regex_returns_false():
+    cond = {"field": "body", "operator": "regex", "value": "(", "case_sensitive": False}
+    assert orch._match_routing_condition(cond, sender="", subject="", body="URGENT") is False
+
+
 def test_find_matching_routing_rule_returns_first_match():
     rules = [_rule(), _rule({"webhook_url": "https://hook.eu2.make.com/support"})]
     logger = _DummyLogger()

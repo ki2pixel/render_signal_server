@@ -5,5 +5,7 @@ bp = Blueprint("health", __name__)
 
 
 @bp.route("/health", methods=["GET"])
-def health() -> Response | tuple[Response, int]:
-    return jsonify({"status": "ok"}), 200
+def health() -> Response:
+    response = jsonify({"status": "ok"})
+    response.headers["Cache-Control"] = "no-store"
+    return response

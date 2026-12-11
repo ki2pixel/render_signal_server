@@ -1,6 +1,6 @@
 # Magic Link Authentication
 
-**TL;DR**: On génère des tokens HMAC signés pour authentification sans mot de passe, stockés Redis-first avec fallback fichier, usage unique par défaut et TTL configurable pour sécuriser l'accès dashboard sans gérer de mots de passe.
+**TL;DR**: On génère des tokens HMAC signés pour authentification sans mot de passe, stockés Redis-first avec fallback fichier, usage unique par défaut, confirmation explicite avant consommation et TTL configurable pour sécuriser l'accès dashboard sans gérer de mots de passe.
 
 ---
 
@@ -35,19 +35,29 @@ def login():
 def create_magic_link():
     unlimited = request.json.get("unlimited", False)
     token, expires_at = magic_link_service.generate_token(unlimited=unlimited)
-    magic_link = url_for("dashboard.consume_magic_link_token", token=token, _external=True)
+    magic_link = url_for("dashboard.confirm_magic_link", token=token, _external=True)
     return jsonify({"magic_link": magic_link, "expires_at": expires_at})
 
-# routes/dashboard.py - consommation
-def consume_magic_link_token(token):
-    success, username = magic_link_service.consume_token(token)
-    if success:
-        login_user(create_user(username))
-        return redirect("/dashboard")
-    return redirect("/login?error=Token invalide")
+# routes/dashboard.py - GET : validation sans consommation
+@bp.route("/login/magic/<token>", methods=["GET"])
+def confirm_magic_link(token):
+    valid, message = magic_link_service.validate_token(token)
+    if not valid:
+        return redirect(url_for("dashboard.login", error=message))
+    return render_template("magic_link_confirm.html", token=token)
+
+# routes/dashboard.py - POST /login : consommation explicite
+def login():
+    magic_token = request.form.get("magic_token")
+    if magic_token:
+        success, username = magic_link_service.consume_token(magic_token)
+        if success:
+            login_user(create_user(username))
+            return redirect("/dashboard")
+    return render_template("login.html")
 ```
 
-**La révolution** : signature HMAC + stockage hybride + nettoyage automatique.
+**La révolution** : signature HMAC + stockage hybride + confirmation explicite avant consommation. Un scanner d'emails qui précharge le lien ne brûle plus le token à usage unique.
 
 ---
 
@@ -134,6 +144,8 @@ def consume_token(self, token: str) -> Tuple[bool, str]:
     
     return True, username
 ```
+
+`validate_token()` applique les mêmes vérifications sans marquer le token comme consommé. Le GET du magic link l'utilise pour afficher la page de confirmation ; seul le POST `/login` appelle `consume_token()`.
 
 ---
 
@@ -228,16 +240,28 @@ Content-Type: application/json
 }
 ```
 
-### Consommation via URL
+### Confirmation puis consommation
 
 ```http
 GET /login/magic/{token}
 ```
 
 **Flux** :
-1. Validation token
-2. Création session utilisateur
-3. Redirection vers dashboard
+1. Validation du token **sans consommation** (`validate_token`)
+2. Affichage de la page de confirmation avec un formulaire POST protégé par CSRF
+
+```http
+POST /login
+Content-Type: application/x-www-form-urlencoded
+
+csrf_token=...&magic_token={token}
+```
+
+3. Consommation du token (`consume_token`)
+4. Création de la session utilisateur
+5. Redirection vers le dashboard
+
+Cette séparation évite qu'un scanner d'emails ou un prefetch navigateur consomme le token à usage unique avant le clic réel de l'utilisateur.
 
 ### Révocation
 
@@ -321,16 +345,24 @@ logger.info("MAGIC_LINK: all tokens revoked")
 
 ## Tests : couverture sécurité
 
-### 3 tests couvrant le service
+### Tests du service et des routes
 
 ```bash
-pytest tests/test_services.py -k "magic_link" -v
-# test_magic_link_service_unlimited_token_is_reusable
-# test_magic_link_service_external_store_shares_state_across_instances
-# test_magic_link_service_legacy_external_store_signature_supported
+pytest tests/test_services.py tests/test_routes_dashboard_unit.py -k "magic_link" -v
 ```
 
-Les routes `/api/auth/magic-link` et `/login/magic/<token>` n'ont pas encore de test dédié.
+Couverture actuelle :
+
+- `test_magic_link_service_unlimited_token_is_reusable`
+- `test_magic_link_service_validate_does_not_consume`
+- `test_magic_link_service_validate_rejects_consumed_token`
+- `test_magic_link_service_validate_rejects_invalid_signature`
+- `test_magic_link_service_external_store_shares_state_across_instances`
+- `test_magic_link_service_legacy_external_store_signature_supported`
+- `test_magic_link_get_renders_confirmation_without_consuming`
+- `test_magic_link_post_consumes_and_logs_in`
+- `test_magic_link_post_preserves_next_page`
+- `test_magic_link_get_invalid_token_redirects_to_login`
 
 ### Test représentatif
 
@@ -355,7 +387,7 @@ def test_magic_link_service_unlimited_token_is_reusable(temp_json_file):
     assert username2 == username1
 ```
 
-La falsification de signature et le non-rejeu d'un token à usage unique sont implémentés dans `_verify_token_validity` et `_process_token_consumption`, mais ne disposent pas encore de test dédié.
+La falsification de signature et le non-rejeu d'un token à usage unique sont couverts par les tests `validate_rejects_invalid_signature`, `validate_rejects_consumed_token` et les tests de routes associés.
 
 ---
 
@@ -404,6 +436,6 @@ MAGIC_LINK_TOKENS_FILE=/path/to/tokens.json
 
 ## La Golden Rule : Signature HMAC, stockage hybride, usage unique
 
-Les magic links utilisent une signature HMAC inviolable dérivée de la clé secrète, stockent l'état en Redis avec fallback fichier sécurisé, appliquent l'usage unique par défaut avec TTL configurable, et nettoient automatiquement les tokens expirés pour maintenir la sécurité sans complexité opérationnelle.
+Les magic links utilisent une signature HMAC inviolable dérivée de la clé secrète, stockent l'état en Redis avec fallback fichier sécurisé, appliquent l'usage unique par défaut avec TTL configurable, exigent une confirmation POST avant consommation, et nettoient automatiquement les tokens expirés pour maintenir la sécurité sans complexité opérationnelle.
 
 Token généré = signature vérifiée = session créée = accès sécurisé.

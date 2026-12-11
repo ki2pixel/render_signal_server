@@ -41,6 +41,23 @@ from email_processing.delivery_time_resolver import (
 
 from email import message_from_bytes
 
+
+def _regex_search(pattern: str, text: str, *, case_sensitive: bool) -> Any:
+    """Search with google-re2 or stdlib re, depending on availability.
+
+    re2 uses an ``Options`` object instead of stdlib ``flags``; keeping the
+    difference here avoids silently disabling regex routing rules when re2 is
+    installed.
+    """
+    if _USING_RE2:
+        options = getattr(re, "Options")()
+        options.case_sensitive = case_sensitive
+        return re.search(pattern, text, options=options)
+
+    flags = 0 if case_sensitive else re.IGNORECASE
+    return re.search(pattern, text, flags=flags)
+
+
 # =============================================================================
 # CONSTANTS
 # =============================================================================
@@ -209,9 +226,11 @@ def _match_routing_condition(condition: dict, *, sender: str, subject: str, body
         if operator == "equals":
             return value_norm == target_norm
         if operator == "regex":
-            flags = 0 if case_sensitive else re.IGNORECASE
             try:
-                return re.search(value, str(target), flags=flags) is not None
+                match = _regex_search(
+                    value, str(target), case_sensitive=case_sensitive
+                )
+                return match is not None
             except re.error:
                 return False
         return False

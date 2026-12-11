@@ -195,6 +195,37 @@ class MagicLinkService:
 
         return True, username
 
+    def validate_token(self, token: str) -> Tuple[bool, str]:
+        """Validate a token without consuming it.
+
+        GET handlers can be reached by email link scanners; a single-use token
+        must only be consumed by the explicit confirmation POST.
+        """
+        ok, msg, token_id, _expires_epoch = self._verify_token_validity(token)
+        if not ok or not token_id:
+            return False, msg
+
+        with self._file_lock:
+            state = self._load_state()
+            record = state.get(token_id)
+            if not record:
+                return False, "Token inconnu ou déjà consommé."
+
+            record_obj = (
+                record
+                if isinstance(record, MagicLinkRecord)
+                else MagicLinkRecord.from_dict(record)
+            )
+            if record_obj.single_use and record_obj.consumed:
+                return False, "Token déjà utilisé."
+            if (
+                record_obj.expires_at is not None
+                and record_obj.expires_at < time.time()
+            ):
+                return False, "Token expiré."
+
+        return True, "ok"
+
     def _verify_token_validity(self, token: str) -> Tuple[bool, str, Optional[str], Optional[int]]:
         if not token:
             return False, "Token manquant.", None, None

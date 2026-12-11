@@ -1,9 +1,10 @@
 redis_client = None
 
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, request, Response
 from flask_login import login_required
 from flask_cors import CORS
 from flask_wtf.csrf import CSRFProtect
+from werkzeug.exceptions import HTTPException
 import os
 import threading
 import time
@@ -346,6 +347,17 @@ def _init_services(app: Flask, redis_client_instance) -> None:
         app.logger.error(f"SVC: Failed to initialize RateLimitService: {e}")
 
 
+def _request_target_for_logs() -> str:
+    """Return a request target safe to log.
+
+    Magic-link tokens must never end up in application logs, even when the
+    corresponding handler raises an unexpected error.
+    """
+    if request.endpoint == "dashboard.confirm_magic_link":
+        return "/login/magic/<token>"
+    return request.path
+
+
 def create_app(config_class=None) -> Flask:
     """Application Factory to create and configure the Flask application."""
     app = Flask(__name__, template_folder='.', static_folder='static')
@@ -388,12 +400,29 @@ def create_app(config_class=None) -> Flask:
         response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
         return response
 
-    # Global error handler (Phase 3: SEC-11)
-    @app.errorhandler(Exception)
-    def handle_unhandled_exception(e):
-        app.logger.error("Unhandled exception: %s", e, exc_info=True)
+    # Global error handlers (Phase 3: SEC-11)
+    @app.errorhandler(HTTPException)
+    def handle_http_exception(
+        e: HTTPException,
+    ) -> Response | HTTPException | tuple[Response, int]:
+        """Preserve HTTP semantics (404, 405, 429...) instead of masking them as 500."""
+        code = e.code or 500
+        target = _request_target_for_logs()
+        if code >= 500:
+            app.logger.error("HTTP %s on %s %s", code, request.method, target)
+        else:
+            app.logger.info("HTTP %s on %s %s", code, request.method, target)
+
         if request.path.startswith("/api/"):
-            return jsonify({"success": False, "message": "Internal server error"}), 500
+            message = e.description if code < 500 else "Internal server error"
+            return jsonify({"success": False, "message": message}), code
+        return e
+
+    @app.errorhandler(Exception)
+    def handle_unhandled_exception(e) -> tuple[Response, int]:
+        app.logger.exception(
+            "Unhandled exception on %s %s", request.method, _request_target_for_logs()
+        )
         return jsonify({"success": False, "message": "Internal server error"}), 500
 
     global redis_client

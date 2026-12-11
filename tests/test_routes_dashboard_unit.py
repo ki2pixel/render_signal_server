@@ -10,6 +10,8 @@ from unittest.mock import patch, MagicMock
 
 import pytest
 
+from services import ConfigService, MagicLinkService
+
 
 @pytest.mark.integration
 def test_login_page_get(flask_client):
@@ -53,3 +55,84 @@ def test_logout_redirects_to_login(authenticated_flask_client):
 def test_dashboard_access_when_authenticated(authenticated_flask_client):
     r = authenticated_flask_client.get('/')
     assert r.status_code == 200
+
+
+def _make_magic_link_service(tmp_path):
+    return MagicLinkService(
+        secret_key="test-secret",
+        storage_path=tmp_path / "tokens.json",
+        ttl_seconds=60,
+        config_service=ConfigService(),
+    )
+
+
+@pytest.mark.integration
+def test_magic_link_get_renders_confirmation_without_consuming(
+    flask_client, tmp_path, monkeypatch
+):
+    # Given a valid magic-link token
+    service = _make_magic_link_service(tmp_path)
+    monkeypatch.setattr("routes.dashboard._magic_link_service", service)
+    token, _ = service.generate_token()
+
+    # When
+    response = flask_client.get(f"/login/magic/{token}")
+
+    # Then
+    assert response.status_code == 200
+    assert b"Cliquez sur le bouton" in response.data
+    assert b'name="csrf_token"' in response.data
+    valid, _ = service.validate_token(token)
+    assert valid is True
+
+
+@pytest.mark.integration
+def test_magic_link_post_consumes_and_logs_in(flask_client, tmp_path, monkeypatch):
+    # Given a valid magic-link token
+    service = _make_magic_link_service(tmp_path)
+    monkeypatch.setattr("routes.dashboard._magic_link_service", service)
+    token, _ = service.generate_token()
+
+    # When
+    response = flask_client.post("/login", data={"magic_token": token})
+
+    # Then
+    assert response.status_code in (302, 303)
+    assert response.headers["Location"].endswith("/")
+    valid, _ = service.validate_token(token)
+    assert valid is False
+
+
+@pytest.mark.integration
+def test_magic_link_post_preserves_next_page(flask_client, tmp_path, monkeypatch):
+    # Given a valid magic-link token and a next page
+    service = _make_magic_link_service(tmp_path)
+    monkeypatch.setattr("routes.dashboard._magic_link_service", service)
+    token, _ = service.generate_token()
+
+    # When
+    response = flask_client.post(
+        "/login", data={"magic_token": token, "next": "/somewhere"}
+    )
+
+    # Then
+    assert response.status_code in (302, 303)
+    assert "/somewhere" in response.headers["Location"]
+
+
+@pytest.mark.integration
+def test_magic_link_get_invalid_token_redirects_to_login(
+    flask_client, tmp_path, monkeypatch
+):
+    # Given an invalid magic-link token
+    service = _make_magic_link_service(tmp_path)
+    monkeypatch.setattr("routes.dashboard._magic_link_service", service)
+
+    # When
+    response = flask_client.get(
+        "/login/magic/invalid.token.signature", follow_redirects=False
+    )
+
+    # Then
+    assert response.status_code in (302, 303)
+    assert "/login" in response.headers["Location"]

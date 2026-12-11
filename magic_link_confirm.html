@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Confirmation de connexion</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/login.css') }}">
+</head>
+<body>
+    <div class="login-container">
+        <h1>Confirmation</h1>
+        <p class="magic-link-hint">Cliquez sur le bouton ci-dessous pour vous connecter.</p>
+        <form method="POST" action="{{ url_for('dashboard.login') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="magic_token" value="{{ token }}">
+            {% if next_page %}
+            <input type="hidden" name="next" value="{{ next_page }}">
+            {% endif %}
+            <button type="submit" class="login-button">Se connecter</button>
+        </form>
+    </div>
+</body>
+</html>

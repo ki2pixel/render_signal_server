@@ -371,6 +371,65 @@ def test_magic_link_service_unlimited_token_is_reusable(temp_json_file):
     assert username2 == username1
 
 
+def test_magic_link_service_validate_does_not_consume(temp_json_file):
+    """La validation en lecture seule ne doit pas consommer le token."""
+    # Given
+    service = MagicLinkService(
+        secret_key="test-secret",
+        storage_path=temp_json_file,
+        ttl_seconds=60,
+        config_service=ConfigService(),
+    )
+    token, _ = service.generate_token()
+
+    # When
+    valid, _ = service.validate_token(token)
+
+    # Then
+    assert valid is True
+    consumed, _ = service.consume_token(token)
+    assert consumed is True
+
+
+def test_magic_link_service_validate_rejects_consumed_token(temp_json_file):
+    """Un token déjà consommé ne doit plus être valide."""
+    # Given
+    service = MagicLinkService(
+        secret_key="test-secret",
+        storage_path=temp_json_file,
+        ttl_seconds=60,
+        config_service=ConfigService(),
+    )
+    token, _ = service.generate_token()
+    consumed, _ = service.consume_token(token)
+    assert consumed is True
+
+    # When
+    valid, message = service.validate_token(token)
+
+    # Then
+    assert valid is False
+    assert "déjà" in message
+
+
+def test_magic_link_service_validate_rejects_invalid_signature(temp_json_file):
+    """Une signature invalide doit être refusée sans lever d'exception."""
+    # Given
+    service = MagicLinkService(
+        secret_key="test-secret",
+        storage_path=temp_json_file,
+        ttl_seconds=60,
+        config_service=ConfigService(),
+    )
+
+    # When
+    valid, message = service.validate_token("abc.123.invalid-signature")
+
+    # Then
+    assert valid is False
+    assert "Signature" in message
+
+
 def test_magic_link_service_external_store_shares_state_across_instances():
     """Le store externe doit permettre à une autre instance de consommer le token."""
 

@@ -19,7 +19,7 @@ def create_magic_link() -> Response | tuple[Response, int]:
     try:
         token, expires_at = _magic_link_service.generate_token(unlimited=unlimited)
         magic_link = url_for(
-            "dashboard.consume_magic_link_token",
+            "dashboard.confirm_magic_link",
             token=token,
             _external=True,
         )
