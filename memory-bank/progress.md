@@ -15,6 +15,19 @@ Les entrées de plus de 90 jours sont archivées par trimestre dans `/memory-ban
 
 ## Terminé
 
+[2026-12-30 13:04:28] - Réponses automatiques des missions urgentes et alignement URGENT/URGENCE
+- **Objectif** : Ne plus inclure la date/heure de livraison (potentiellement erronée) dans la réponse automatique d'une mission recadrage urgente, et aligner la détection d'urgence côté Python et stockage.
+- **Actions réalisées** :
+  * `deployment/src/WebhookHandler.php` : détection urgence étendue à `URGENT` et `URGENCE` (`/\b(urgent|urgence)\b/i`) ; réponse urgente « OK merci, je m'en occupe tout de suite. » sans `delivery_time`.
+  * `deployment/src/EmailStorageLogger.php` : `extractDeadline()` retourne `URGENCE` avant de lire `delivery_time` pour un sujet urgent.
+  * `deployment/verify-compatibility.php` : cas urgent conservé avec `delivery_time` pour vérifier sa priorité.
+  * `email_processing/delivery_time_resolver.py` : `is_urgent_subject()` reconnaît `urgent` et `urgence`.
+  * `email_processing/pattern_matching.py` : le pattern Média Solution force `maintenant + 1h` sur sujet `URGENT` ou `URGENCE`.
+  * `scripts/backfill_recadrage_emails.py` : les missions urgentes stockent la deadline `URGENCE`.
+  * Tests mis à jour/ajoutés : `tests/email_processing/test_recadrage_delivery_window.py`, `tests/test_email_processing_pattern_matching.py`, `tests/test_backfill_recadrage.py`.
+- **Validation** : Suite complète **488 passed, 7 skipped** ; `php -l` non exécuté (PHP absent de l'environnement).
+- **Statut** : Terminé. Déploiement manuel de `deployment/` (hors Git) restant.
+
 [2026-11-25 22:18:00] - Vérification de AGENTS.md et .agents/rules/codingstandards.md
 - **Objectif** : Aligner les deux documents de référence sur l'architecture et les pratiques réellement présentes dans le dépôt.
 - **Corrections factuelles** :

@@ -1,9 +1,14 @@
 # Contexte Actif
 
 ## Tâche en cours
-- Aucune tâche active (documentation resynchronisée le 25/11/2026 via le workflow `docs-updater`).
+- Aucune tâche active (session clôturée le 30/12/2026 : correctifs missions urgentes).
 
 ## Décisions récentes
+- **Réponses automatiques missions urgentes [2026-12-30]** :
+  - `deployment/src/WebhookHandler.php` : détection urgence élargie à `URGENT` et `URGENCE` (`/\b(urgent|urgence)\b/i`) ; réponse simplifiée « OK merci, je m'en occupe tout de suite. » sans date/heure.
+  - `deployment/src/EmailStorageLogger.php` : deadline `URGENCE` prioritaire sur `delivery_time` pour les sujets urgents.
+  - Alignement Python : `is_urgent_subject` et `check_media_solution_pattern` reconnaissent `urgent|urgence` ; le backfill stocke `URGENCE` pour les missions urgentes.
+  - Validation : suite complète 488 passed, 7 skipped ; `php -l` non exécuté (PHP absent).
 - **Resynchronisation documentaire [2026-11-25]** :
   - Audit métrique : 57 fichiers Python cœur, 8 346 lignes de code ; `radon` moyenne C (16,85) sur 59 blocs, hotspot legacy `check_new_emails_and_trigger_webhook` F (43).
   - `README.md` : index documentaire réparé (suppression des chemins `docs/features/`, `docs/configuration/`, `docs/operations/`, `docs/quality/`, `docs/integrations/`) ; arborescence alignée sur le code réel ; services et état des tests actualisés.
@@ -48,5 +53,6 @@
 - Aucune.
 
 ## Prochaine Étape
-- Surveiller les prochains lots nocturnes (`00hxx`) et vérifier la valeur `delivery_time` dans les logs webhook.
-- Vérifier visuellement en production le rendu du nouvel onglet Outils (hiérarchie des 3 groupes, mémorisation du repli du panneau Débogage) sur desktop et mobile.
+- Déployer les correctifs de `deployment/` (dossier ignoré par Git) puis contrôler la réponse et la deadline `URGENCE` sur le prochain lot urgent.
+- Aligner `docs/processing/pattern-matching.md` et `docs/core/architecture.md` sur la détection `URGENT`/`URGENCE`.
+- Pense-bête hérité : copier-coller `scripts/google_script.js` mis à jour dans l'éditeur Google Apps Script.

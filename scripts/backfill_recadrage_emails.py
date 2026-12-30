@@ -259,10 +259,17 @@ def compute_delivery_time(
     window_end: time | None,
     logger: logging.Logger,
 ) -> tuple[str | None, str | None]:
-    """Calcule le créneau brut puis l'ajuste hors fenêtre comme l'orchestrateur."""
+    """Calcule le créneau brut puis l'ajuste hors fenêtre comme l'orchestrateur.
+
+    Les missions urgentes stockent le marqueur ``URGENCE`` (comme
+    EmailStorageLogger) plutôt qu'une heure calculée à l'exécution du backfill.
+    """
     result = check_media_solution_pattern(subject, combined_text, tz, logger)
     if not isinstance(result, dict) or not result.get("matches"):
         return None, None
+
+    if is_urgent_subject(subject):
+        return "URGENCE", "URGENCE"
 
     raw_value = result.get("delivery_time")
     if not isinstance(raw_value, str) or not raw_value.strip():

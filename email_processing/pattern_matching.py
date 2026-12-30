@@ -64,8 +64,8 @@ def check_media_solution_pattern(subject, email_content, tz_for_polling, logger)
     - Pattern B (date + heure): "à faire pour le D/M/YYYY à HhMM?" ou "à faire pour le D/M/YYYY à H:MM"
       * exemples: "le 03/09/2025 à 09h00", "le 3/9/2025 à 9h", "le 3/9/2025 à 9:05"
       * normalisé en "le dd/mm/YYYY à HHhMM"
-    - Cas URGENCE: si le sujet contient "URGENCE", on ignore tout horaire présent dans le corps
-      et on met l'heure locale actuelle + 1h au format "HHhMM" (ex: "13h35").
+    - Cas URGENT / URGENCE: si le sujet contient "URGENT" ou "URGENCE", on ignore tout horaire
+      présent dans le corps et on met l'heure locale actuelle + 1h au format "HHhMM" (ex: "13h35").
 
     Args:
         subject: Sujet de l'email
@@ -143,15 +143,15 @@ def check_media_solution_pattern(subject, email_content, tz_for_polling, logger)
     # --- Extraction de delivery_time ---
     delivery_time_str = None
 
-    # 1) URGENCE: si le sujet contient "URGENCE", on ignore tout horaire présent dans le corps
-    if re.search(r"\burgence\b", norm_subject or ""):
+    # 1) URGENT / URGENCE: on ignore tout horaire présent dans le corps
+    if re.search(r"\b(?:urgent|urgence)\b", norm_subject or ""):
         try:
             now_local = datetime.now(tz_for_polling)
             one_hour_later = now_local + timedelta(hours=1)
             delivery_time_str = f"{one_hour_later.hour:02d}h{one_hour_later.minute:02d}"
-            logger.info(f"PATTERN_MATCH: URGENCE detected, overriding delivery_time with now+1h: {delivery_time_str}")
+            logger.info(f"PATTERN_MATCH: URGENT/URGENCE detected, overriding delivery_time with now+1h: {delivery_time_str}")
         except Exception as e_time:
-            logger.error(f"PATTERN_CHECK: Failed to compute URGENCE override time: {e_time}")
+            logger.error(f"PATTERN_CHECK: Failed to compute URGENT/URGENCE override time: {e_time}")
     else:
         # 2) Pattern B: Date + Heure (variantes)
         #    Variante "h" -> minutes optionnelles

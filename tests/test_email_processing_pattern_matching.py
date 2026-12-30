@@ -49,19 +49,30 @@ class TestCheckMediaSolutionPattern:
         assert result['delivery_time'] == "16h45"
     
     @pytest.mark.unit
-    def test_urgence_overrides_time(self, mock_logger):
-        """Test que URGENCE dans le sujet écrase l'heure du corps"""
-        subject = "Média Solution - Missions Recadrage - Lot 5 - URGENCE"
-        body = "À faire pour 14h30. https://www.dropbox.com/scl/fo/abc123"
+    @pytest.mark.parametrize(
+        "subject",
+        [
+            "Média Solution - Missions Recadrage - Lot 5 - URGENCE",
+            "Média Solution - Missions Recadrage - Lot 374 - URGENT",
+        ],
+    )
+    def test_urgent_subject_overrides_time(self, subject, monkeypatch, mock_logger):
+        # Given: un sujet URGENT ou URGENCE et une date/heure erronée dans le corps
+        class _FixedDatetime(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return cls(2026, 12, 30, 10, 34, tzinfo=tz)
+
+        monkeypatch.setattr(pattern_matching, "datetime", _FixedDatetime)
+        body = "À faire pour le 31/12/2026 à 09h00. https://www.dropbox.com/scl/fo/abc123"
         tz = ZoneInfo("Europe/Paris")
-        
+
+        # When: le pattern est détecté
         result = pattern_matching.check_media_solution_pattern(subject, body, tz, mock_logger)
-        
+
+        # Then: la date du corps est ignorée au profit de maintenant + 1h
         assert result['matches'] is True
-        # L'heure devrait être maintenant + 1h au format HHhMM
-        assert result['delivery_time'] is not None
-        assert len(result['delivery_time']) == 5  # Format "HHhMM"
-        assert 'h' in result['delivery_time']
+        assert result['delivery_time'] == "11h34"
     
     @pytest.mark.unit
     def test_date_and_time_format(self, mock_logger):

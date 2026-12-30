@@ -24,7 +24,7 @@ _DATE_TIME_PATTERN = re.compile(
     re.IGNORECASE,
 )
 _TIME_ONLY_PATTERN = re.compile(r"^(\d{1,2})[h:](\d{2})$")
-_URGENCE_PATTERN = re.compile(r"\burgence\b", re.IGNORECASE)
+_URGENCE_PATTERN = re.compile(r"\b(?:urgent|urgence)\b", re.IGNORECASE)
 
 
 def parse_received_datetime(
@@ -48,7 +48,7 @@ def parse_received_datetime(
 
 
 def is_urgent_subject(subject: str | None) -> bool:
-    """Indique si le sujet active la règle d'urgence (même mot-clé que le pattern matching)."""
+    """Indique si le sujet active la règle d'urgence (« urgent » ou « urgence »)."""
     return bool(_URGENCE_PATTERN.search(subject or ""))
 
 

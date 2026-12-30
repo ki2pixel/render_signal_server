@@ -116,17 +116,23 @@ def test_deadline_and_urgency_detection(
 ) -> None:
     # Given: trois missions aux profils différents
     by_lot = {mission.lot: mission for mission in extracted_missions}
-    # When: on lit leurs créneaux
-    # Then: la deadline hors fenêtre est reportée et l'urgence est conservée
+    # When: on lit leurs créneaux et on construit le détail d'une mission urgente
+    detail_276 = backfill.build_detail_entry(
+        by_lot[276],
+        stored_at=datetime(2026, 11, 22, 12, 0, tzinfo=TZ),
+        delivery_links=[],
+    )
+    # Then: la deadline hors fenêtre est reportée et les urgents stockent URGENCE
     assert by_lot[115].delivery_time_raw == "le 10/11/2026 à 00h40"
     assert by_lot[115].delivery_time == "le 10/11/2026 à 09h00"
     assert by_lot[115].urgent is False
 
     assert by_lot[276].urgent is True
-    assert by_lot[276].delivery_time == "15h00"
+    assert by_lot[276].delivery_time == "URGENCE"
+    assert detail_276["deadline"] == "URGENCE"
 
     assert by_lot[286].urgent is True
-    assert by_lot[286].delivery_time == "11h30"
+    assert by_lot[286].delivery_time == "URGENCE"
 
 
 @pytest.mark.unit

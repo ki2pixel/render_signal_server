@@ -131,10 +131,16 @@ def test_window_boundaries_are_respected(raw_value, expected):
 
 
 @pytest.mark.unit
-def test_urgence_subject_is_never_adjusted():
-    # Given: un sujet urgent et un créneau nocturne
-    subject = "Média Solution - Missions Recadrage - Lot 5 - URGENCE"
-
+@pytest.mark.parametrize(
+    "subject",
+    [
+        "Média Solution - Missions Recadrage - Lot 5 - URGENCE",
+        "Média Solution - Missions Recadrage - Lot 374 - URGENT",
+        "Média Solution - Missions Recadrage - Lot 6 - urgent",
+    ],
+)
+def test_urgent_subject_is_never_adjusted(subject):
+    # Given: un sujet URGENT ou URGENCE et un créneau nocturne
     # When: la règle d'urgence est évaluée puis le créneau résolu
     urgent = is_urgent_subject(subject)
     adjusted = _resolve("21h00", is_urgent=urgent)
@@ -307,8 +313,15 @@ def test_ingress_helper_adjusts_delivery_time_before_payload(monkeypatch):
 
 
 @pytest.mark.unit
-def test_ingress_helper_preserves_urgent_delivery_time(monkeypatch):
-    # Given: la même fenêtre mais un sujet URGENCE
+@pytest.mark.parametrize(
+    "subject",
+    [
+        "Média Solution - Missions Recadrage - Lot 5 - URGENCE",
+        "Média Solution - Missions Recadrage - Lot 374 - URGENT",
+    ],
+)
+def test_ingress_helper_preserves_urgent_delivery_time(monkeypatch, subject):
+    # Given: la même fenêtre mais un sujet URGENCE ou URGENT
     from services.ingress_service import IngressService
 
     service = IngressService(logger=MagicMock())
@@ -320,7 +333,7 @@ def test_ingress_helper_preserves_urgent_delivery_time(monkeypatch):
     # When: l'ingress résout le créneau
     adjusted = service._resolve_recadrage_delivery_time(
         "21h00",
-        subject="Média Solution - Missions Recadrage - Lot 5 - URGENCE",
+        subject=subject,
         email_date="2026-11-09T13:00:00Z",
         now_local=datetime(2026, 11, 9, 15, 0, tzinfo=TZ),
     )
