@@ -12,6 +12,7 @@ from utils.validators import is_placeholder_webhook_url
 from config import app_config_store as _store
 
 from services import WebhookConfigService
+from services.webhook_presets import normalize_preset_config, normalize_preset_name
 
 
 WEBHOOK_DELIVERY_MODES = {"json", "form"}
@@ -204,6 +205,99 @@ def update_webhook_config() -> Response | tuple[Response, int]:
         )
 
     return jsonify({"success": True, "message": "Configuration mise à jour avec succès."}), 200
+
+
+# ---- Presets de configuration webhook ----
+
+def _preset_error_response(message: str) -> tuple[Response, int]:
+    if message == "Preset introuvable.":
+        return jsonify({"success": False, "message": "Preset introuvable."}), 404
+    if message.startswith("Un preset porte déjà"):
+        return jsonify({"success": False, "message": message}), 400
+    if message.startswith("Erreur lors de la sauvegarde"):
+        return jsonify({"success": False, "message": message}), 500
+    return jsonify({"success": False, "message": message}), 400
+
+
+def _validate_preset_payload(payload: dict) -> tuple[bool, str, str, dict]:
+    ok, message, name = normalize_preset_name(payload.get("name"))
+    if not ok:
+        return False, message, "", {}
+    ok, message, config = normalize_preset_config(payload.get("config"))
+    if not ok:
+        return False, message, "", {}
+    return True, "", name, config
+
+
+@bp.route("/presets", methods=["GET"])
+@login_required
+def get_webhook_presets() -> Response | tuple[Response, int]:
+    try:
+        _webhook_service.reload()
+        return jsonify({"success": True, "presets": _webhook_service.get_presets()}), 200
+    except Exception:
+        return (
+            jsonify({"success": False, "message": "Erreur lors de la lecture des presets."}),
+            500,
+        )
+
+
+@bp.route("/presets", methods=["POST"])
+@login_required
+def create_webhook_preset() -> Response | tuple[Response, int]:
+    payload = request.get_json(silent=True) or {}
+    ok, message, name, config = _validate_preset_payload(payload)
+    if not ok:
+        return jsonify({"success": False, "message": message}), 400
+    success, message, preset = _webhook_service.create_preset(name, config)
+    if not success:
+        return _preset_error_response(message)
+    return (
+        jsonify(
+            {
+                "success": True,
+                "message": message,
+                "preset": preset,
+                "presets": _webhook_service.get_presets(),
+            }
+        ),
+        201,
+    )
+
+
+@bp.route("/presets/<preset_id>", methods=["PUT"])
+@login_required
+def update_webhook_preset(preset_id: str) -> Response | tuple[Response, int]:
+    payload = request.get_json(silent=True) or {}
+    ok, message, name, config = _validate_preset_payload(payload)
+    if not ok:
+        return jsonify({"success": False, "message": message}), 400
+    success, message, preset = _webhook_service.update_preset(preset_id, name, config)
+    if not success:
+        return _preset_error_response(message)
+    return jsonify(
+        {
+            "success": True,
+            "message": message,
+            "preset": preset,
+            "presets": _webhook_service.get_presets(),
+        }
+    ), 200
+
+
+@bp.route("/presets/<preset_id>", methods=["DELETE"])
+@login_required
+def delete_webhook_preset(preset_id: str) -> Response | tuple[Response, int]:
+    success, message = _webhook_service.delete_preset(preset_id)
+    if not success:
+        return _preset_error_response(message)
+    return jsonify(
+        {
+            "success": True,
+            "message": message,
+            "presets": _webhook_service.get_presets(),
+        }
+    ), 200
 
 
 # ---- Dedicated time window for global webhook toggle ----

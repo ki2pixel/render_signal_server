@@ -74,6 +74,37 @@
 
       <!-- Section: Webhooks (panneaux pliables) -->
       <div id="sec-webhooks" data-target="sec-webhooks" class="section-panel config" role="tabpanel" aria-labelledby="tab-webhooks">
+        <!-- Presets de configuration -->
+        <div class="card preset-card" data-target="webhookPresetsCard">
+          <div class="card-title">💾 Presets de configuration</div>
+          <div class="small-text mb-12">
+            Enregistrez et appliquez rapidement les réglages des panneaux URLs &amp; SSL, Absence Globale,
+            Fenêtre Horaire et Fenêtre Horaire Webhooks. Le panneau Routage Dynamique n'est jamais modifié.
+            L'URL webhook (WEBHOOK_URL) est exclue des presets.
+          </div>
+          <div class="preset-toolbar">
+            <div class="form-group preset-field">
+              <label for="webhookPresetSelect">Preset enregistré</label>
+              <select id="webhookPresetSelect" data-target="webhookPresetSelect">
+                <option value="">Aucun preset enregistré</option>
+              </select>
+            </div>
+            <div class="preset-actions">
+              <button id="applyWebhookPresetBtn" data-target="applyWebhookPresetBtn" type="button" class="btn btn-primary btn-small">Appliquer</button>
+              <button id="updateWebhookPresetBtn" data-target="updateWebhookPresetBtn" type="button" class="btn btn-secondary btn-small">Mettre à jour</button>
+              <button id="deleteWebhookPresetBtn" data-target="deleteWebhookPresetBtn" type="button" class="btn btn-secondary btn-small">Supprimer</button>
+            </div>
+          </div>
+          <div class="preset-save-row">
+            <div class="form-group preset-field">
+              <label for="webhookPresetName">Nouveau preset</label>
+              <input id="webhookPresetName" data-target="webhookPresetName" type="text" maxlength="80" placeholder="Ex: Semaine ouvrée">
+            </div>
+            <button id="saveWebhookPresetBtn" data-target="saveWebhookPresetBtn" type="button" class="btn btn-primary btn-small">💾 Enregistrer la configuration actuelle</button>
+          </div>
+          <div id="webhookPresetsMsg" data-target="webhookPresetsMsg" class="status-msg" aria-live="polite"></div>
+        </div>
+
         <!-- Panneau 1: URLs & SSL -->
         <div class="collapsible-panel" data-panel="urls-ssl">
           <div class="panel-header">

@@ -120,6 +120,17 @@ Les entrées de plus de 90 jours sont archivées par trimestre dans `/memory-ban
 - **Correctif CI** : les `.eml` de `debug/mails/` étant ignorés par Git, les tests utilisent désormais des extraits inline. Commande CI exacte validée (`--cov-fail-under=70`) : 432 passed, 7 skipped, couverture **72.21 %**.
 - **Statut** : Terminé avec succès.
 
+[2027-01-01 00:00:00] - Presets de configuration webhook (dashboard + stockage serveur)
+- **Objectif** : Enregistrer et appliquer rapidement les réglages URLs & SSL, Absence Globale, Fenêtre Horaire et Fenêtre Horaire Webhooks, sans toucher au Routage Dynamique ni à `WEBHOOK_URL`.
+- **Actions réalisées** :
+  * `services/webhook_presets.py` : validation/normalisation stricte (exclut `webhook_url`, vérifie booléens, mode HTTP, jours, fenêtres horaires).
+  * `services/webhook_config_service.py` : CRUD presets persisté dans `webhook_config` (champ `presets`, Redis-first/fallback JSON).
+  * `routes/api_webhooks.py` : `GET/POST /api/webhooks/presets`, `PUT/DELETE /api/webhooks/presets/<id>` protégés par `@login_required`.
+  * `static/services/presets.js`, `dashboard.html`, `static/css/panels.css`, `static/dashboard.js` : carte Presets, confirmation, application immédiate via les 3 endpoints existants, rechargement et statut partiel.
+  * Tests : `tests/test_webhook_presets.py` (9 tests), `static/__tests__/presets.test.js` (12 tests) ; doc `docs/access/dashboard-ui.md`.
+- **Validation** : tests ciblés pytest/vitest et eslint OK.
+- **Statut** : Terminé avec succès.
+
 [2026-11-11 20:30:00] - Archive des emails « Missions Recadrage » (stockage hybride PHP + proxy)
 - **Objectif** : Persister les corps complets des emails de recadrage et les exposer via une API HTTP légère, sans dégrader les performances ni la fiabilité du webhook.
 - **Analyse amont** : `scripts/google_script.js` envoie déjà `body` (`getBody()`/`getPlainBody()`) ; `IngressService` transmet `email_content` sans troncature ; `_prepare_payload()` ne modifie pas le corps. Aucun changement Apps Script/Flask.

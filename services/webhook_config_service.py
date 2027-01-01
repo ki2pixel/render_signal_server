@@ -28,6 +28,7 @@ Usage:
 
 from __future__ import annotations
 
+import copy
 import ipaddress
 import json
 import logging
@@ -35,6 +36,7 @@ import os
 import socket
 import threading
 import time
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, Optional, Any, Tuple
@@ -197,6 +199,89 @@ class WebhookConfigService:
                 return True, "Jours de pause mis à jour avec succès."
             return False, "Erreur lors de la sauvegarde."
     
+    # Presets de configuration webhook
+
+    @staticmethod
+    def _extract_presets(config: dict[str, Any]) -> list[dict]:
+        presets = config.get("presets", [])
+        if not isinstance(presets, list):
+            return []
+        return copy.deepcopy([preset for preset in presets if isinstance(preset, dict)])
+
+    @staticmethod
+    def _preset_name_exists(presets: list[dict], name: str, ignored_id: str | None = None) -> bool:
+        normalized = name.strip().lower()
+        for preset in presets:
+            if ignored_id and preset.get("id") == ignored_id:
+                continue
+            existing = preset.get("name")
+            if isinstance(existing, str) and existing.strip().lower() == normalized:
+                return True
+        return False
+
+    def get_presets(self) -> list[dict]:
+        """Retourne les presets persistés."""
+        return self._extract_presets(self._get_cached_config())
+
+    def create_preset(
+        self, name: str, preset_config: dict[str, Any]
+    ) -> tuple[bool, str, dict[str, Any] | None]:
+        """Crée un preset avec un nom unique."""
+        with self._lock:
+            config = self._load_from_disk()
+            presets = self._extract_presets(config)
+            if self._preset_name_exists(presets, name):
+                return False, "Un preset porte déjà ce nom.", None
+            now = datetime.now(timezone.utc).isoformat()
+            preset = {
+                "id": uuid.uuid4().hex,
+                "name": name,
+                "config": copy.deepcopy(preset_config),
+                "created_at": now,
+                "updated_at": now,
+            }
+            presets.append(preset)
+            config["presets"] = presets
+            if self._save_to_disk(config):
+                self._invalidate_cache()
+                return True, "Preset enregistré.", copy.deepcopy(preset)
+            return False, "Erreur lors de la sauvegarde du preset.", None
+
+    def update_preset(
+        self, preset_id: str, name: str, preset_config: dict[str, Any]
+    ) -> tuple[bool, str, dict[str, Any] | None]:
+        """Met à jour un preset existant."""
+        with self._lock:
+            config = self._load_from_disk()
+            presets = self._extract_presets(config)
+            target = next((p for p in presets if p.get("id") == preset_id), None)
+            if target is None:
+                return False, "Preset introuvable.", None
+            if self._preset_name_exists(presets, name, ignored_id=preset_id):
+                return False, "Un preset porte déjà ce nom.", None
+            target["name"] = name
+            target["config"] = copy.deepcopy(preset_config)
+            target["updated_at"] = datetime.now(timezone.utc).isoformat()
+            config["presets"] = presets
+            if self._save_to_disk(config):
+                self._invalidate_cache()
+                return True, "Preset mis à jour.", copy.deepcopy(target)
+            return False, "Erreur lors de la sauvegarde du preset.", None
+
+    def delete_preset(self, preset_id: str) -> tuple[bool, str]:
+        """Supprime un preset existant."""
+        with self._lock:
+            config = self._load_from_disk()
+            presets = self._extract_presets(config)
+            remaining = [p for p in presets if p.get("id") != preset_id]
+            if len(remaining) == len(presets):
+                return False, "Preset introuvable."
+            config["presets"] = remaining
+            if self._save_to_disk(config):
+                self._invalidate_cache()
+                return True, "Preset supprimé."
+            return False, "Erreur lors de la sauvegarde du preset."
+
     # Configuration SSL et Enabled
     
     def get_ssl_verify(self) -> bool:

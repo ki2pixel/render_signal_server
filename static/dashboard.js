@@ -15,6 +15,7 @@ import { DOMHelper } from './utils/DOMHelper.js';
 import { generateMagicLink, initMagicLinkPreference } from './services/magic_link.js';
 import { handleDeployApplication, openDownloadPage } from './services/deploy.js';
 import { updateGlobalStatus } from './services/status_banner.js';
+import { initializeWebhookPresets } from './services/presets.js';
 import { debounce } from './utils/debounce.js';
 import {
     initializeCollapsiblePanels,
@@ -74,6 +75,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         initMagicLinkPreference();
         
         await loadInitialData();
+        await initializeWebhookPresets();
         
         if (routingRulesService) {
             await routingRulesService.init();

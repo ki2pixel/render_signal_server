@@ -242,6 +242,19 @@ Le clic et les touches `Entrée` / `Espace` basculent la classe `collapsed` et l
 
 Après une sauvegarde, `updatePanelStatus(panelType, success)` affiche `Sauvegardé` ou `Erreur`, retire la classe `modified`, puis revient à `Sauvegarde requise` au bout de 3 s. Les écouteurs passent par le registre de `panels.js`, libéré par `destroy()`.
 
+### 3. Presets de configuration webhook
+
+La carte `Presets de configuration` en tête de l'onglet Webhooks permet de créer, mettre à jour, supprimer et appliquer des presets synchronisés côté serveur. Ils sont stockés dans la clé de configuration `webhook_config` (champ `presets`, Redis-first avec fallback JSON) via `WebhookConfigService` et exposés par `/api/webhooks/presets`.
+
+Périmètre d'un preset :
+
+- champs URLs & SSL (SSL, envoi global, mode HTTP, fallback 415) ;
+- Absence Globale (activation et jours) ;
+- Fenêtre Horaire et Fenêtre Horaire Webhooks ;
+- exclusion stricte de `WEBHOOK_URL` et du panneau Routage Dynamique (règles et verrouillage intacts).
+
+`applySelectedPreset()` remplit les champs puis sauvegarde immédiatement via `/api/webhooks/config`, `/api/set_webhook_time_window` et `/api/webhooks/time-window`, recharge la configuration serveur et signale un éventuel échec partiel. La validation est doublée côté client (`validatePresetConfig`) et côté serveur (`services/webhook_presets.py`).
+
 ## Accessibilité WCAG AA
 
 ### TabManager : navigation complète
@@ -547,6 +560,7 @@ npx vitest                                # mode watch
 | `DOMHelper.test.js` | Résolution `data-target`/`data-action`, sélecteurs, repli (10 tests) |
 | `status_banner.test.js` | Agrégation des logs, seuils et libellés ARIA (6 tests) |
 | `autosave.test.js` | Comportement de `debounce` (3 tests) |
+| `presets.test.js` | Collecte/validation/application des presets, exclusion URL et routage (12 tests) |
 
 Exemple réel, sans mock de classe :
 
